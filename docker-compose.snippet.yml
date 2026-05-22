@@ -1,0 +1,42 @@
+# Snippet a INSERTAR dentro de /opt/nexflow/docker-compose.yml del server.
+# NO es un docker-compose.yml standalone — pega el bloque `telegram-bridge:` dentro de `services:`
+# y el bloque `telegram_session:` dentro de `volumes:` del compose existente.
+
+services:
+  telegram-bridge:
+    build:
+      context: ./telegram-bridge
+      dockerfile: Dockerfile
+    container_name: nexflow-telegram-bridge
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      BEARER_TOKEN: ${BEARER_TOKEN}
+      HOST: 0.0.0.0
+      PORT: 8080
+      SESSION_NAME: /data/nexflow
+      MAX_LIMIT: 50
+      LOG_LEVEL: INFO
+      ALLOWED_CHANNELS: ${ALLOWED_CHANNELS:-cointelegraph,whale_alert_io,WatcherGuru,TreeNewsFeed,CryptoPanic_com}
+      TELEGRAM_ALERT_CHAT_ID: ${TELEGRAM_ALERT_CHAT_ID:-me}
+      SEND_MAX_LENGTH: 4096
+    volumes:
+      - telegram_session:/data
+    # NO ports: → no expuesto al exterior, solo accesible desde otros containers vía red nexflow_net
+    networks:
+      - nexflow_net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  telegram_session:
+    name: nexflow_telegram_session
